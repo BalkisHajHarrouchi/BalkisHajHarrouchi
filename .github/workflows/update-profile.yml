@@ -1,0 +1,47 @@
+name: Update contribution landscape
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/contribution_city.py'
+      - 'scripts/design.py'
+      - 'tests/test_contribution_city.py'
+      - '.github/workflows/update-profile.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: neural-atelier-city-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Verify the renderer
+        run: python3 -m unittest discover -s tests -v
+      - name: Render real contribution activity
+        env:
+          GH_TOKEN: ${{ secrets.PROFILE_READ_TOKEN || github.token }}
+          GITHUB_LOGIN: ${{ github.repository_owner }}
+        run: python3 scripts/contribution_city.py
+      - name: Commit refreshed landscape
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/contribution-city.svg
+          if git diff --cached --quiet; then
+            echo 'No change'
+          else
+            git commit -m 'chore(profile): refresh contribution landscape'
+            git push
+          fi
